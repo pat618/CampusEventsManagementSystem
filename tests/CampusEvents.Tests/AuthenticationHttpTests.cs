@@ -191,6 +191,37 @@ public class AuthenticationHttpTests
 	}
 
 	[Fact]
+	public async Task AccountPostBudget_RejectsSixthLoginAndKeepsOtherRoutesAvailable()
+	{
+		using var host = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+		{
+			builder.UseEnvironment("Testing");
+			builder.UseSetting("ConnectionStrings:DefaultConnection",
+				"Server=(localdb)\\MSSQLLocalDB;Database=unused;Integrated Security=True");
+		});
+		using var browser = CreateBrowser(host);
+		var token = await AntiforgeryTokenAsync(browser, "/Account/Login");
+		for (var attempt = 0; attempt < 6; attempt++)
+		{
+			using var request = new FormUrlEncodedContent(
+				new Dictionary<string, string> { ["__RequestVerificationToken"] = token });
+			using var response = await browser.PostAsync("/Account/Login", request);
+			Assert.Equal(attempt < 5 ? HttpStatusCode.OK : HttpStatusCode.TooManyRequests,
+				response.StatusCode);
+			if (attempt == 5)
+			{
+				Assert.Contains("Too many attempts", await response.Content.ReadAsStringAsync());
+			}
+		}
+
+		var registrationToken = await AntiforgeryTokenAsync(browser, "/Account/Register");
+		using var registration = new FormUrlEncodedContent(
+			new Dictionary<string, string> { ["__RequestVerificationToken"] = registrationToken });
+		using var registrationResponse = await browser.PostAsync("/Account/Register", registration);
+		Assert.Equal(HttpStatusCode.OK, registrationResponse.StatusCode);
+	}
+
+	[Fact]
 	public async Task DuplicateRegistration_IsRejectedWithoutSecondAccount()
 	{
 		await using var database = await IsolatedSqlServerDatabase.CreateAsync();

@@ -14,6 +14,13 @@
 | NFR-REL-001–003 | EF Core migrations, restricted foreign keys, transaction/locking | SQL Server test fixture and migration | Implemented/Verified |
 | AC-010 | Cumulative automated SQL Server tests | 29 tests passed in local release verification | Passed |
 
+## Lesson 9 hardening changes
+
+| Control | Implementation | Evidence |
+|---|---|---|
+| Account abuse prevention | Fixed window per Login or Register POST action and remote address | `AuthenticationHttpTests.AccountPostBudget_RejectsSixthLoginAndKeepsOtherRoutesAvailable` is compiled and awaits CI execution |
+| Bounded HTTP logging | `Program.cs` records method, path, final status and duration | Field allowlist reviewed in source. Runtime log review pending |
+
 ## Verification record
 
 - Build result: 0 warnings, 0 errors.
