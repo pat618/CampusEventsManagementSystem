@@ -1,3 +1,4 @@
+using CampusEvents.Services;
 using CampusEvents.Data;
 using CampusEvents.Models;
 using CampusEvents.Security;
@@ -74,7 +75,8 @@ public class AdminController : Controller
 	[ValidateAntiForgeryToken]
 	public async Task<IActionResult> CancelEvent(int id, int? page, int? pageSize)
 	{
-		var eventItem = await _context.Events.FirstOrDefaultAsync(item => item.Id == id);
+		await using var transaction = await _context.Database.BeginTransactionAsync();
+		var eventItem = await EventWriteLock.LoadAsync(_context, id);
 		if (eventItem is null) return NotFound();
 
 		var returnPage = Math.Max(1, page.GetValueOrDefault(1));
@@ -95,6 +97,7 @@ public class AdminController : Controller
 
 		eventItem.Status = EventStatus.Cancelled;
 		await _context.SaveChangesAsync();
+		await transaction.CommitAsync();
 		TempData["StatusMessage"] = $"{eventItem.Title} was cancelled by an Administrator.";
 		return RedirectToAction(nameof(Events), route);
 	}

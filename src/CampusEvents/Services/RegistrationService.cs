@@ -28,9 +28,7 @@ public class RegistrationService
 	public async Task<RegistrationAttemptStatus> TryRegisterAsync(string userId, int eventId)
 {
 		await using var transaction = await _context.Database.BeginTransactionAsync();
-		var eventItem = await _context.Events
-			.FromSqlInterpolated($"SELECT * FROM [Events] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {eventId}")
-			.SingleOrDefaultAsync();
+		var eventItem = await EventWriteLock.LoadAsync(_context, eventId);
 
 		if (eventItem is null)
 		{

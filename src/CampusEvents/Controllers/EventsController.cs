@@ -1,3 +1,4 @@
+using CampusEvents.Services;
 using CampusEvents.Data;
 using CampusEvents.Models;
 using CampusEvents.Security;
@@ -278,11 +279,9 @@ public class EventsController : Controller
 		var organizer = await GetOrganizerAsync();
 		if (organizer is null) return Challenge();
 
-		var eventItem = await _context.Events.FirstOrDefaultAsync(item =>
-			item.Id == id &&
-			item.OrganizerId == organizer.Id);
-
-		if (eventItem is null) return EventNotFound();
+		await using var transaction = await _context.Database.BeginTransactionAsync();
+		var eventItem = await EventWriteLock.LoadAsync(_context, id);
+		if (eventItem is null || eventItem.OrganizerId != organizer.Id) return EventNotFound();
 		if (eventItem.Status == EventStatus.Cancelled)
 		{
 			TempData["ErrorMessage"] = "A Cancelled Event can no longer be edited.";
@@ -292,6 +291,13 @@ public class EventsController : Controller
 			return EventNotFound();
 
 		await ValidateCategoryAsync(model);
+		if (eventItem.Status == EventStatus.Published && model.Capacity is int capacity)
+		{
+			var registrations = await _context.Registrations.CountAsync(item => item.EventId == id);
+			if (capacity < registrations)
+				ModelState.AddModelError(nameof(model.Capacity),
+					$"Capacity cannot be lower than the current registration count ({registrations}).");
+		}
 		if (!ModelState.IsValid)
 		{
 			await PopulateCategoryOptionsAsync(model);
@@ -307,6 +313,7 @@ public class EventsController : Controller
 		eventItem.Capacity = model.Capacity!.Value;
 
 		await _context.SaveChangesAsync();
+		await transaction.CommitAsync();
 		TempData["StatusMessage"] = $"{eventItem.Title} was updated.";
 		return RedirectToAction(nameof(Manage));
 	}
@@ -355,9 +362,9 @@ public class EventsController : Controller
 	{
 		var organizer = await GetOrganizerAsync();
 		if (organizer is null) return Challenge();
-		var eventItem = await _context.Events.FirstOrDefaultAsync(item =>
-			item.Id == id && item.OrganizerId == organizer.Id);
-		if (eventItem is null) return EventNotFound();
+		await using var transaction = await _context.Database.BeginTransactionAsync();
+		var eventItem = await EventWriteLock.LoadAsync(_context, id);
+		if (eventItem is null || eventItem.OrganizerId != organizer.Id) return EventNotFound();
 		if (eventItem.Status != EventStatus.Draft)
 		{
 			TempData["ErrorMessage"] = "Only a Draft Event can be published.";
@@ -370,6 +377,7 @@ public class EventsController : Controller
 		}
 		eventItem.Status = EventStatus.Published;
 		await _context.SaveChangesAsync();
+		await transaction.CommitAsync();
 		TempData["StatusMessage"] = $"{eventItem.Title} was published.";
 		return RedirectToAction(nameof(Manage));
 	}
@@ -381,9 +389,9 @@ public class EventsController : Controller
 	{
 		var organizer = await GetOrganizerAsync();
 		if (organizer is null) return Challenge();
-		var eventItem = await _context.Events.FirstOrDefaultAsync(item =>
-			item.Id == id && item.OrganizerId == organizer.Id);
-		if (eventItem is null) return EventNotFound();
+		await using var transaction = await _context.Database.BeginTransactionAsync();
+		var eventItem = await EventWriteLock.LoadAsync(_context, id);
+		if (eventItem is null || eventItem.OrganizerId != organizer.Id) return EventNotFound();
 		if (eventItem.Status != EventStatus.Published)
 		{
 			TempData["ErrorMessage"] = "Only a Published Event can be cancelled.";
@@ -396,6 +404,7 @@ public class EventsController : Controller
 		}
 		eventItem.Status = EventStatus.Cancelled;
 		await _context.SaveChangesAsync();
+		await transaction.CommitAsync();
 		TempData["StatusMessage"] = $"{eventItem.Title} was cancelled.";
 		return RedirectToAction(nameof(Manage));
 	}
@@ -422,16 +431,23 @@ public class EventsController : Controller
 	{
 		var organizer = await GetOrganizerAsync();
 		if (organizer is null) return Challenge();
-		var eventItem = await _context.Events.FirstOrDefaultAsync(item =>
-			item.Id == id && item.OrganizerId == organizer.Id);
-		if (eventItem is null) return EventNotFound();
+		await using var transaction = await _context.Database.BeginTransactionAsync();
+		var eventItem = await EventWriteLock.LoadAsync(_context, id);
+		if (eventItem is null || eventItem.OrganizerId != organizer.Id) return EventNotFound();
 		if (eventItem.Status != EventStatus.Draft)
 		{
 			TempData["ErrorMessage"] = "Only a Draft Event can be permanently deleted.";
 			return RedirectToAction(nameof(Manage));
 		}
+		if (await _context.Registrations.AnyAsync(item => item.EventId == id))
+		{
+			TempData["ErrorMessage"] = "This Draft Event cannot be deleted while current Registrations exist.";
+			return RedirectToAction(nameof(Manage));
+		}
+
 		_context.Events.Remove(eventItem);
 		await _context.SaveChangesAsync();
+		await transaction.CommitAsync();
 		TempData["StatusMessage"] = $"{eventItem.Title} was permanently deleted.";
 		return RedirectToAction(nameof(Manage));
 	}

@@ -191,6 +191,35 @@ public class AuthenticationHttpTests
 	}
 
 	[Fact]
+	public async Task AdminPages_RequireAdministratorMembership()
+	{
+		await using var database = await IsolatedSqlServerDatabase.CreateAsync();
+		using var host = CreateHost(database);
+		await CreateParticipantAsync(host);
+
+		using var participant = CreateBrowser(host);
+		await SignInAsync(participant);
+		using var denied = await participant.GetAsync("/Admin/Events");
+		Assert.StartsWith("/Account/AccessDenied", RedirectLocation(denied).AbsolutePath);
+
+		using var scope = host.Services.CreateScope();
+		var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
+		var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+		var account = Assert.IsType<ApplicationUser>(await users.FindByEmailAsync(ParticipantEmail));
+		Assert.True((await roles.CreateAsync(new IdentityRole(RoleNames.Administrator))).Succeeded);
+		Assert.True((await users.AddToRoleAsync(account, RoleNames.Administrator)).Succeeded);
+
+		using var administrator = CreateBrowser(host);
+		await SignInAsync(administrator);
+		using var events = await administrator.GetAsync("/Admin/Events");
+		using var categories = await administrator.GetAsync("/AdminCategories");
+		using var accounts = await administrator.GetAsync("/AdminUsers");
+		Assert.Equal(HttpStatusCode.OK, events.StatusCode);
+		Assert.Equal(HttpStatusCode.OK, categories.StatusCode);
+		Assert.Equal(HttpStatusCode.OK, accounts.StatusCode);
+	}
+
+	[Fact]
 	public async Task AccountPostBudget_RejectsSixthLoginAndKeepsOtherRoutesAvailable()
 	{
 		using var host = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
