@@ -1,0 +1,290 @@
+using CampusEvents.Data;
+using CampusEvents.Models;
+using CampusEvents.Security;
+using CampusEvents.ViewModels;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+
+namespace CampusEvents.Controllers;
+
+public class EventsController : Controller
+{
+	private readonly ILogger<EventsController> _logger;
+	private readonly ApplicationDbContext _context;
+	private readonly TimeProvider _timeProvider;
+	private readonly UserManager<ApplicationUser>? _userManager;
+	private const int DefaultPageSize = 10;
+	private static readonly int[] AllowedPageSizes = [10, 25, 50];
+
+	public EventsController(
+		ILogger<EventsController> logger,
+		ApplicationDbContext context,
+		TimeProvider timeProvider,
+		UserManager<ApplicationUser>? userManager = null)
+	{
+		_logger = logger;
+		_context = context;
+		_timeProvider = timeProvider;
+		_userManager = userManager;
+	}
+
+	public async Task<IActionResult> Index(string? search, int? categoryId, int? page, int? pageSize)
+	{
+		_logger.LogInformation("Loading Published upcoming CEMS events with public filters and paging.");
+
+		var pageSizeWasSupplied = ControllerContext.HttpContext?.Request.Query.ContainsKey(nameof(pageSize)) == true;
+		if (pageSizeWasSupplied &&
+			(!pageSize.HasValue || !AllowedPageSizes.Contains(pageSize.Value)))
+		{
+			Response.StatusCode = StatusCodes.Status400BadRequest;
+			return View("BadRequest", new ErrorPageViewModel
+			{
+				Title = "Invalid Page Size",
+				Message = "Choose a page size of 10, 25, or 50.",
+				ReturnUrl = Url.Action("Index", "Events"),
+				ReturnLabel = "Return to Events"
+			});
+		}
+
+		var currentPageSize = pageSize.GetValueOrDefault(DefaultPageSize);
+		var now = _timeProvider.GetLocalNow().DateTime;
+		IQueryable<Event> query = _context.Events.AsNoTracking()
+			.Include(eventItem => eventItem.Category)
+			.Where(eventItem => eventItem.Status == EventStatus.Published && eventItem.StartDateTime > now);
+
+		if (!string.IsNullOrWhiteSpace(search))
+		{
+			var searchTerm = search.Trim();
+			query = query.Where(eventItem =>
+				eventItem.Title.Contains(searchTerm) || eventItem.Location.Contains(searchTerm));
+		}
+
+		if (categoryId.HasValue)
+		{
+			query = query.Where(eventItem => eventItem.CategoryId == categoryId.Value);
+		}
+
+		var totalCount = await query.CountAsync();
+		var totalPages = (int)Math.Ceiling(totalCount / (double)currentPageSize);
+
+		var currentPage = page.GetValueOrDefault(1);
+		if (currentPage < 1) currentPage = 1;
+		if (totalPages > 0 && currentPage > totalPages) currentPage = totalPages;
+		if (totalPages == 0) currentPage = 1;
+
+		var offset = ((long)currentPage - 1) * currentPageSize;
+		if (offset > int.MaxValue)
+		{
+			Response.StatusCode = StatusCodes.Status400BadRequest;
+			return View("BadRequest", new ErrorPageViewModel
+			{
+				Title = "Page Range Unavailable",
+				Message = "Choose an earlier page in the event catalog.",
+				ReturnUrl = Url.Action("Index", "Events"),
+				ReturnLabel = "Return to Events"
+			});
+		}
+
+		var events = await query
+			.OrderBy(eventItem => eventItem.StartDateTime)
+			.ThenBy(eventItem => eventItem.Id)
+			.Skip((int)offset)
+			.Take(currentPageSize)
+			.ToListAsync();
+
+		var categories = await _context.Categories
+			.AsNoTracking()
+			.OrderBy(category => category.Name)
+			.ToListAsync();
+
+		return View(new EventSearchViewModel
+		{
+			Events = events,
+			Categories = categories,
+			Search = search,
+			CategoryId = categoryId,
+			CurrentPage = currentPage,
+			PageSize = currentPageSize,
+			PageSizeOptions = AllowedPageSizes,
+			TotalCount = totalCount,
+			TotalPages = totalPages
+		});
+	}
+
+	public async Task<IActionResult> Details(int id)
+	{
+		var query = _context.Events.AsNoTracking()
+			.Include(item => item.Category)
+			.Include(item => item.Organizer)
+			.Where(item => item.Id == id && item.Status == EventStatus.Published);
+
+		var eventItem = await query.SingleOrDefaultAsync();
+		return eventItem is null ? EventNotFound() : View(eventItem);
+	}
+
+	private async Task PopulateCategoryOptionsAsync(EventInputModel model)
+	{
+		var categories = await _context.Categories
+			.AsNoTracking()
+			.OrderBy(category => category.Name)
+			.ToListAsync();
+
+		model.CategoryOptions = categories
+			.Select(category => new SelectListItem(category.Name, category.Id.ToString()))
+			.ToList();
+	}
+
+	private async Task ValidateCategoryAsync(EventInputModel model)
+	{
+		if (!model.CategoryId.HasValue || model.CategoryId.Value <= 0) return;
+
+		var categoryExists = await _context.Categories
+			.AnyAsync(category => category.Id == model.CategoryId.Value);
+
+		if (!categoryExists)
+		{
+			ModelState.AddModelError(nameof(model.CategoryId), "Select an existing Category.");
+		}
+	}
+
+	private async Task<ApplicationUser?> GetOrganizerAsync()
+	{
+		if (_userManager is null) return null;
+		return await _userManager.GetUserAsync(User);
+	}
+
+	[HttpGet]
+	[Authorize(Roles = RoleNames.Organizer)]
+	public async Task<IActionResult> Manage()
+	{
+		var organizer = await GetOrganizerAsync();
+		if (organizer is null) return Challenge();
+
+		var events = await _context.Events
+			.AsNoTracking()
+			.Include(eventItem => eventItem.Category)
+			.Where(eventItem => eventItem.OrganizerId == organizer.Id)
+			.OrderBy(eventItem => eventItem.StartDateTime)
+			.ThenBy(eventItem => eventItem.Id)
+			.ToListAsync();
+
+		return View(events);
+	}
+
+	[HttpGet]
+	[Authorize(Roles = RoleNames.Organizer)]
+	public async Task<IActionResult> Create()
+	{
+		var model = new EventInputModel();
+		await PopulateCategoryOptionsAsync(model);
+		return View(model);
+	}
+
+	[HttpPost]
+	[Authorize(Roles = RoleNames.Organizer)]
+	[ValidateAntiForgeryToken]
+	public async Task<IActionResult> Create(EventInputModel model)
+	{
+		await ValidateCategoryAsync(model);
+		if (!ModelState.IsValid)
+		{
+			await PopulateCategoryOptionsAsync(model);
+			return View(model);
+		}
+
+		var organizer = await GetOrganizerAsync();
+		if (organizer is null) return Challenge();
+
+		var eventItem = new Event
+		{
+			Title = model.Title.Trim(),
+			Description = model.Description.Trim(),
+			CategoryId = model.CategoryId!.Value,
+			Location = model.Location.Trim(),
+			StartDateTime = model.StartDateTime!.Value,
+			EndDateTime = model.EndDateTime!.Value,
+			Capacity = model.Capacity!.Value,
+			OrganizerId = organizer.Id,
+			Status = EventStatus.Draft,
+			CreatedAt = _timeProvider.GetLocalNow().DateTime
+		};
+
+		_context.Events.Add(eventItem);
+		await _context.SaveChangesAsync();
+		return RedirectToAction(nameof(Manage));
+	}
+
+	[HttpGet]
+	[Authorize(Roles = RoleNames.Organizer)]
+	public async Task<IActionResult> Edit(int id)
+	{
+		var organizer = await GetOrganizerAsync();
+		if (organizer is null) return Challenge();
+
+		var eventItem = await _context.Events.AsNoTracking().FirstOrDefaultAsync(item =>
+			item.Id == id &&
+			item.OrganizerId == organizer.Id &&
+			item.Status == EventStatus.Draft);
+
+		if (eventItem is null) return EventNotFound();
+
+		var model = new EventInputModel
+		{
+			Title = eventItem.Title,
+			Description = eventItem.Description,
+			CategoryId = eventItem.CategoryId,
+			Location = eventItem.Location,
+			StartDateTime = eventItem.StartDateTime,
+			EndDateTime = eventItem.EndDateTime,
+			Capacity = eventItem.Capacity
+		};
+
+		await PopulateCategoryOptionsAsync(model);
+		return View(model);
+	}
+
+	[HttpPost]
+	[Authorize(Roles = RoleNames.Organizer)]
+	[ValidateAntiForgeryToken]
+	public async Task<IActionResult> Edit(int id, EventInputModel model)
+	{
+		var organizer = await GetOrganizerAsync();
+		if (organizer is null) return Challenge();
+
+		var eventItem = await _context.Events.FirstOrDefaultAsync(item =>
+			item.Id == id &&
+			item.OrganizerId == organizer.Id &&
+			item.Status == EventStatus.Draft);
+
+		if (eventItem is null) return EventNotFound();
+
+		await ValidateCategoryAsync(model);
+		if (!ModelState.IsValid)
+		{
+			await PopulateCategoryOptionsAsync(model);
+			return View(model);
+		}
+
+		eventItem.Title = model.Title.Trim();
+		eventItem.Description = model.Description.Trim();
+		eventItem.CategoryId = model.CategoryId!.Value;
+		eventItem.Location = model.Location.Trim();
+		eventItem.StartDateTime = model.StartDateTime!.Value;
+		eventItem.EndDateTime = model.EndDateTime!.Value;
+		eventItem.Capacity = model.Capacity!.Value;
+
+		await _context.SaveChangesAsync();
+		return RedirectToAction(nameof(Manage));
+	}
+
+	private ViewResult EventNotFound()
+	{
+		Response.StatusCode = StatusCodes.Status404NotFound;
+		return View("EventNotFound");
+	}
+}

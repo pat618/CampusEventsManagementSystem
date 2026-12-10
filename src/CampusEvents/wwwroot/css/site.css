@@ -1,0 +1,415 @@
+:root {
+	font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+	line-height: 1.5;
+	color: #1f2328;
+	background: #ffffff;
+}
+
+* {
+	box-sizing: border-box;
+}
+
+body {
+	min-height: 100vh;
+	margin: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+a {
+	color: #174ea6;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+	outline: 3px solid #7aa7e8;
+	outline-offset: 2px;
+}
+
+.site-shell {
+	width: min(72rem, calc(100% - 2rem));
+	margin-inline: auto;
+}
+
+.site-header {
+	border-bottom: 1px solid #d0d7de;
+	background: #f6f8fa;
+}
+
+.site-header-inner {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 1rem;
+	padding-block: 0.85rem;
+}
+
+.site-brand {
+	color: #1f2328;
+	font-weight: 700;
+	text-decoration: none;
+}
+
+.site-nav {
+	flex: 1;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+}
+
+.site-nav-list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.8rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.site-nav-link {
+	display: inline-block;
+	padding: 0.35rem 0;
+}
+
+.page-content {
+	flex: 1;
+	padding-block: 1.5rem 2.5rem;
+}
+
+.site-footer {
+	border-top: 1px solid #d0d7de;
+	padding-block: 1rem;
+	background: #f6f8fa;
+}
+
+@media (max-width: 48rem) {
+	.site-header-inner,
+	.site-nav {
+		align-items: flex-start;
+	}
+
+	.site-nav {
+		flex-direction: column;
+	}
+}
+
+.event-card {
+	padding: 0 0 1rem;
+	border-bottom: 1px solid #d0d7de;
+}
+
+.event-card + .event-card {
+	margin-top: 1rem;
+}
+
+.event-card-title {
+	margin: 0 0 0.5rem;
+	font-size: 1.25rem;
+}
+
+.event-card p {
+	margin: 0.35rem 0;
+}
+
+.cems-visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	padding: 0;
+	margin: -1px;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+.event-detail {
+	max-width: 48rem;
+}
+
+.event-detail-facts {
+	display: grid;
+	grid-template-columns: minmax(10rem, 12rem) minmax(0, 1fr);
+	gap: 0.4rem 1rem;
+}
+
+.event-detail-facts dt {
+	font-weight: 700;
+}
+
+.event-detail-facts dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+@media (max-width: 40rem) {
+	.event-detail-facts {
+		grid-template-columns: 1fr;
+		gap: 0.15rem;
+	}
+
+	.event-detail-facts dd {
+		margin-bottom: 0.75rem;
+	}
+}
+
+.event-filter-form {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 1rem;
+	margin-bottom: 1.5rem;
+	align-items: end;
+}
+
+.event-filter-field,
+.event-filter-actions {
+	min-width: 0;
+}
+
+.event-filter-label {
+	display: block;
+	margin-bottom: 0.35rem;
+	font-weight: 700;
+}
+
+.event-filter-control {
+	width: 100%;
+	min-height: 2.5rem;
+	padding: 0.45rem 0.55rem;
+}
+
+.event-filter-help,
+.event-result-count,
+.event-page-status {
+	color: #57606a;
+}
+
+.event-filter-actions {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	grid-column: 1 / -1;
+}
+
+.event-filter-submit,
+.event-page-link {
+	display: inline-block;
+	min-height: 2.5rem;
+	padding: 0.55rem 0.8rem;
+	border: 1px solid #8c959f;
+	border-radius: 0.25rem;
+	background: #f6f8fa;
+	color: #1f2328;
+	text-decoration: none;
+}
+
+.event-filter-submit {
+	cursor: pointer;
+}
+
+.event-pagination-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+
+@media (max-width: 40rem) {
+	.event-filter-form {
+		grid-template-columns: 1fr;
+	}
+
+	.event-filter-actions {
+		grid-column: auto;
+	}
+}
+
+.account-form {
+	width: min(100%, 32rem);
+	display: grid;
+	gap: 1rem;
+}
+
+.form-field {
+	display: grid;
+	gap: 0.35rem;
+}
+
+.field-label {
+	font-weight: 600;
+}
+
+.field-control {
+	width: 100%;
+	min-height: 2.5rem;
+	padding: 0.55rem 0.65rem;
+	border: 1px solid #8c959f;
+	border-radius: 0.25rem;
+	background: #ffffff;
+	color: inherit;
+	font: inherit;
+}
+
+.button-primary,
+.button-secondary {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 2.5rem;
+	padding: 0.55rem 0.8rem;
+	border: 1px solid #174ea6;
+	border-radius: 0.25rem;
+	font: inherit;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.button-primary {
+	background: #174ea6;
+	color: #ffffff;
+}
+
+.button-secondary {
+	background: #ffffff;
+	color: #174ea6;
+}
+
+.validation-summary,
+.validation-message {
+	color: #9a0007;
+}
+
+.validation-summary:empty,
+.validation-message:empty {
+	display: none;
+}
+
+.auth-status {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.65rem;
+}
+
+.role-label {
+	padding: 0.15rem 0.45rem;
+	border: 1px solid #8c959f;
+	border-radius: 999px;
+	font-size: 0.85rem;
+}
+
+.logout-form {
+	margin: 0;
+}
+
+.link-button {
+	border: 0;
+	padding: 0;
+	background: transparent;
+	color: #174ea6;
+	font: inherit;
+	text-decoration: underline;
+	cursor: pointer;
+}
+
+.page-heading {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	margin-bottom: 1.5rem;
+}
+
+.page-heading > div {
+	flex: 1 1 18rem;
+	min-width: 0;
+}
+
+.page-heading h1 {
+	margin-bottom: 0.25rem;
+}
+
+.page-heading p {
+	margin: 0;
+}
+
+.event-management-list {
+	display: grid;
+	gap: 1rem;
+}
+
+.event-management-item {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: start;
+	justify-content: space-between;
+	gap: 1rem;
+	padding: 1rem;
+	border: 1px solid #d0d7de;
+	border-radius: 0.35rem;
+}
+
+.event-management-item > div {
+	flex: 1 1 20rem;
+	min-width: 0;
+}
+
+.event-management-item h2 {
+	margin-top: 0;
+	overflow-wrap: anywhere;
+}
+
+.event-meta {
+	display: grid;
+	gap: 0.5rem;
+	margin: 0;
+}
+
+.event-meta > div {
+	display: grid;
+	grid-template-columns: minmax(5rem, 7rem) minmax(0, 1fr);
+	gap: 0.5rem;
+}
+
+.event-meta dt {
+	font-weight: 700;
+}
+
+.event-meta dd {
+	margin: 0;
+	overflow-wrap: anywhere;
+}
+
+.event-form {
+	width: min(100%, 42rem);
+	display: grid;
+	gap: 1rem;
+}
+
+.event-description {
+	min-height: 8rem;
+	resize: vertical;
+}
+
+.form-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.75rem;
+}
+
+@media (max-width: 40rem) {
+	.event-meta > div {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0.1rem;
+	}
+
+	.event-management-item .button-secondary,
+	.form-actions > * {
+		width: 100%;
+	}
+}
