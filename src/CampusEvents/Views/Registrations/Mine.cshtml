@@ -1,0 +1,41 @@
+@model IReadOnlyList<CampusEvents.Models.Registration>
+
+@{
+	ViewData["Title"] = "My Registrations";
+}
+
+<h1>My Registrations</h1>
+
+@if (TempData["StatusMessage"] is string statusMessage)
+{
+	<p class="status-message" role="status">@statusMessage</p>
+}
+@if (TempData["ErrorMessage"] is string errorMessage)
+{
+	<p class="error-message" role="alert">@errorMessage</p>
+}
+
+@if (Model.Count == 0)
+{
+	<p role="status">You do not have any current Registrations.</p>
+}
+else
+{
+	<div class="event-management-list">
+		@foreach (var registration in Model)
+		{
+			<article class="event-management-item">
+				<div>
+					<h2>@registration.Event.Title</h2>
+					<p><strong>Category:</strong> @registration.Event.Category.Name</p>
+					<p><strong>Location:</strong> @registration.Event.Location</p>
+					<p><strong>Starts:</strong> <time>@registration.Event.StartDateTime.ToString("f")</time></p>
+				</div>
+				<form asp-controller="Registrations" asp-action="Cancel" asp-route-id="@registration.Id"
+					method="post" asp-antiforgery="true" class="event-action-form">
+					<button type="submit" class="button-danger">Cancel Registration</button>
+				</form>
+			</article>
+		}
+	</div>
+}

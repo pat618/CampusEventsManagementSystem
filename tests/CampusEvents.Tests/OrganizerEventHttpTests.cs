@@ -282,14 +282,32 @@ public class OrganizerEventHttpTests
 
 		using var browser = Browser(host);
 		await SignInAsync(browser, OwnerEmail);
-		Assert.Equal(HttpStatusCode.NotFound,
-			(await browser.GetAsync($"/Events/Edit/{id}")).StatusCode);
+		var get = await browser.GetAsync($"/Events/Edit/{id}");
+		if (kind == "foreign")
+		{
+			Assert.Equal(HttpStatusCode.NotFound, get.StatusCode);
+		}
+		else if (kind == "published")
+		{
+			Assert.Equal(HttpStatusCode.OK, get.StatusCode);
+		}
+		else
+		{
+			Assert.Equal(HttpStatusCode.Redirect, get.StatusCode);
+		}
 
 		var fields = ValidFields(category, await TokenAsync(browser, "/Events/Create"));
 		fields["Title"] = "Forged Update";
 		var response = await browser.PostAsync($"/Events/Edit/{id}",
 			new FormUrlEncodedContent(fields));
-		Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+		if (kind == "foreign")
+		{
+			Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+		}
+		else
+		{
+			Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+		}
 	}
 
 	[Fact]

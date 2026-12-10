@@ -1,33 +1,78 @@
-@model CampusEvents.Models.Event
+@using CampusEvents.Models
+@inject TimeProvider Clock
+@model CampusEvents.ViewModels.EventDetailsViewModel
 
 @{
-	ViewData["Title"] = Model.Title;
+	ViewData["Title"] = Model.EventItem.Title;
+	var now = Clock.GetLocalNow().DateTime;
 }
 
 <article class="event-detail">
 	<header>
-		<h1>@Model.Title</h1>
+		<h1>@Model.EventItem.Title</h1>
 	</header>
 
-	<p>@Model.Description</p>
+	<p>@Model.EventItem.Description</p>
+
+	@if (Model.EventItem.Status == EventStatus.Cancelled)
+	{
+		<p class="error-message" role="status">This Event has been cancelled.</p>
+	}
 
 	<dl class="event-detail-facts">
 		<dt>Status</dt>
-		<dd>@Model.Status</dd>
+		<dd>@Model.EventItem.Status</dd>
 		<dt>Category</dt>
-		<dd>@Model.Category.Name</dd>
+		<dd>@Model.EventItem.Category.Name</dd>
 		<dt>Location</dt>
-		<dd>@Model.Location</dd>
+		<dd>@Model.EventItem.Location</dd>
 		<dt>Starts</dt>
-		<dd><time>@Model.StartDateTime.ToString("f")</time></dd>
+		<dd><time>@Model.EventItem.StartDateTime.ToString("f")</time></dd>
 		<dt>Ends</dt>
-		<dd><time>@Model.EndDateTime.ToString("f")</time></dd>
+		<dd><time>@Model.EventItem.EndDateTime.ToString("f")</time></dd>
 		<dt>Organizer</dt>
-		<dd>@Model.Organizer.DisplayName</dd>
+		<dd>@Model.EventItem.Organizer.DisplayName</dd>
 		<dt>Configured capacity</dt>
-		<dd>@Model.Capacity places</dd>
+		<dd>@Model.EventItem.Capacity places</dd>
+		<dt>Current registrations</dt>
+		<dd>@Model.CurrentRegistrationCount</dd>
+		<dt>Remaining capacity</dt>
+		<dd>@Model.RemainingCapacity</dd>
 	</dl>
 </article>
+
+<section aria-labelledby="registration-heading">
+	<h2 id="registration-heading">Registration</h2>
+	@if (Model.EventItem.Status != EventStatus.Published)
+	{
+		<p>Registration is unavailable because this Event is not Published.</p>
+	}
+	else if (Model.EventItem.StartDateTime <= now)
+	{
+		<p>Registration is closed because this Event has already started.</p>
+	}
+	else if (Model.IsCurrentUserRegistered)
+	{
+		<p role="status">You already have a current Registration for this Event.</p>
+		<a asp-controller="Registrations" asp-action="Mine" class="button-secondary">View My Registrations</a>
+	}
+	else if (Model.RemainingCapacity == 0)
+	{
+		<p role="status">No places are currently available.</p>
+	}
+	else if (User.Identity?.IsAuthenticated != true)
+	{
+		<a asp-controller="Account" asp-action="Login"
+			asp-route-returnUrl="@Context.Request.Path" class="button-primary">Login to Register</a>
+	}
+	else
+	{
+		<form asp-controller="Registrations" asp-action="Register" asp-route-id="@Model.EventItem.Id"
+			method="post" asp-antiforgery="true" class="event-action-form">
+			<button type="submit" class="button-primary">Register</button>
+		</form>
+	}
+</section>
 
 <p>
 	<a asp-controller="Events" asp-action="Index">Back to Events</a>

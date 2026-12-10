@@ -1,0 +1,59 @@
+name: CEMS CI
+
+on:
+  pull_request:
+    branches: [main, lesson-10]
+  push:
+    branches: [main, lesson-10]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test-publish:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Start SQL Server LocalDB
+        shell: pwsh
+        run: |
+          $exe = Get-Command SqlLocalDB.exe -ErrorAction SilentlyContinue
+          if (-not $exe) {
+            throw "SQL Server LocalDB is unavailable."
+          }
+          & $exe.Source info MSSQLLocalDB
+          if ($LASTEXITCODE -ne 0) { & $exe.Source create MSSQLLocalDB }
+          & $exe.Source start MSSQLLocalDB
+      - name: Restore
+        run: dotnet restore CampusEvents.slnx
+      - name: Build Release
+        run: dotnet build CampusEvents.slnx -c Release --no-restore
+      - name: Run tests
+        run: dotnet test tests/CampusEvents.Tests/CampusEvents.Tests.csproj -c Release --no-build --logger "trx;LogFileName=CemsCi.trx" --results-directory test-results
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cems-test-results-${{ github.run_id }}
+          path: test-results/*.trx
+          if-no-files-found: warn
+      - name: Publish
+        run: dotnet publish src/CampusEvents/CampusEvents.csproj -c Release --no-build -o publish
+      - name: Package Release
+        shell: pwsh
+        run: |
+          Compress-Archive -Path publish/* -DestinationPath cems-release.zip -Force
+          $digest = (Get-FileHash cems-release.zip -Algorithm SHA256).Hash
+          "Release ZIP SHA-256: $digest" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
+      - name: Upload Release
+        uses: actions/upload-artifact@v4
+        with:
+          name: cems-release-${{ github.sha }}
+          path: cems-release.zip
+          if-no-files-found: error

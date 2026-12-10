@@ -14,6 +14,10 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 
 	public DbSet<Event> Events => Set<Event>();
 
+	public DbSet<Registration> Registrations => Set<Registration>();
+
+	public const string CategoryNameCollation = "SQL_Latin1_General_CP1_CI_AS";
+
 	protected override void OnModelCreating(ModelBuilder modelBuilder)
 	{
 		base.OnModelCreating(modelBuilder);
@@ -28,7 +32,8 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 
 		modelBuilder.Entity<Category>(entity =>
 		{
-			entity.Property(category => category.Name).IsRequired();
+			entity.Property(category => category.Name).IsRequired().HasMaxLength(100).UseCollation(CategoryNameCollation);
+			entity.HasIndex(category => category.Name).IsUnique();
 		});
 
 		modelBuilder.Entity<Event>(entity =>
@@ -48,6 +53,20 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
 			{
 				table.HasCheckConstraint("CK_Events_StartBeforeEnd", "[StartDateTime] < [EndDateTime]");
 				table.HasCheckConstraint("CK_Events_CapacityPositive", "[Capacity] > 0");
+			});
+
+			modelBuilder.Entity<Registration>(entity =>
+			{
+				entity.HasOne(registration => registration.User)
+					.WithMany(user => user.Registrations)
+					.HasForeignKey(registration => registration.UserId)
+					.OnDelete(DeleteBehavior.Restrict);
+				entity.HasOne(registration => registration.Event)
+					.WithMany(eventItem => eventItem.Registrations)
+					.HasForeignKey(registration => registration.EventId)
+					.OnDelete(DeleteBehavior.Restrict);
+				entity.HasIndex(registration => registration.EventId);
+				entity.HasIndex(registration => new { registration.UserId, registration.EventId }).IsUnique();
 			});
 		});
 	}

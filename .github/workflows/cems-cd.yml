@@ -1,0 +1,38 @@
+name: CEMS CD
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/cems-ci.yml
+
+  deploy:
+    needs: ci
+    runs-on: windows-latest
+    steps:
+      - name: Validate publish profile
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace("${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}")) {
+            throw "Configure AZURE_WEBAPP_PUBLISH_PROFILE in repository secrets."
+          }
+      - name: Download Release
+        uses: actions/download-artifact@v4
+        with:
+          name: cems-release-${{ github.sha }}
+          path: release
+      - name: Unpack Release
+        shell: pwsh
+        run: Expand-Archive -Path release/cems-release.zip -DestinationPath app -Force
+      - name: Deploy to Azure App Service
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ secrets.AZURE_WEBAPP_NAME }}
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          package: app

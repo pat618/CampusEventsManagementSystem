@@ -93,3 +93,35 @@ No `CEMS_TEST_SQLSERVER` setting is required for the default `(localdb)\MSSQLLoc
 For an alternate test-only SQL Server instance, set `CEMS_TEST_SQLSERVER` to a connection targeting
 the `master` database. The test fixture creates GUID-named databases and drops only the databases
 it creates. Never point this fixture at an application or production database.
+
+# Capstone delivery
+
+## Build and test
+
+```cmd
+dotnet restore CampusEvents.slnx
+dotnet build CampusEvents.slnx -c Release
+dotnet test tests/CampusEvents.Tests/CampusEvents.Tests.csproj -c Release
+```
+
+## Deployment
+
+GitHub Actions CI runs on pull requests and pushes to `main` or `lesson-10`, builds Release, runs the SQL Server regression suite, and packages the artifact. CD runs from `main` and deploys with repository secrets:
+
+- `AZURE_WEBAPP_NAME`
+- `AZURE_WEBAPP_PUBLISH_PROFILE`
+
+Working deployment URL: **Pending authorized Azure provisioning**
+
+## Release evidence
+
+- Release artifact: `artifacts/CampusEvents-Release.zip` (generated locally, excluded from Git)
+- SHA-256: `6B3808AD39BB9F835BDC83A14F22A91E7E506D8E224864E793EB1E0664F5ED91`
+- Release test result: 29 passed, 0 failed
+
+## Repository evidence
+
+- [Requirements Traceability Matrix](RTM.MD)
+- [Production Readiness](docs/Production-Readiness.md)
+- [Operations SOP](docs/Operations-SOP.md)
+- [Recovery and Incident Response](docs/Recovery-and-Incident-Response.md)
