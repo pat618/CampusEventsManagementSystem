@@ -106,12 +106,14 @@ dotnet test tests/CampusEvents.Tests/CampusEvents.Tests.csproj -c Release
 
 ## Deployment
 
-GitHub Actions CI runs on pull requests and pushes to `main` or `lesson-10`, builds Release, runs the SQL Server regression suite, and packages the artifact. CD runs from `main` and deploys with repository secrets:
+GitHub Actions CI builds Release, runs the SQL Server regression suite, and packages the artifact. CD deploys that same ZIP from `main` after CI succeeds.
 
-- `AZURE_WEBAPP_NAME`
-- `AZURE_WEBAPP_PUBLISH_PROFILE`
+1. Provision a Windows Azure App Service with a compatible .NET 10 runtime and an Azure SQL database.
+2. Apply the reviewed EF Core migrations with a separate database migration identity. Configure `ConnectionStrings__DefaultConnection` through App Service with the restricted application database identity.
+3. Configure a federated Azure identity for this repository's `main` branch, with deploy access scoped to the web app. In GitHub Actions, add `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, and `AZURE_SUBSCRIPTION_ID` as secrets. Set `AZURE_WEBAPP_NAME` as a repository variable.
+4. Run **CEMS CD** on `main`. The run summary records the deployed URL and commit after the public `/Events` request succeeds. Verify the eight use cases over HTTPS and record the working URL here.
 
-Working deployment URL: **Pending authorized Azure provisioning**
+Working deployment URL: **Pending successful Azure deployment**
 
 ## Release evidence
 
