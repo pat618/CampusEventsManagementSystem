@@ -113,7 +113,7 @@ GitHub Actions CI builds Release, runs the SQL Server regression suite, and pack
 3. Configure a federated Azure identity for this repository's `main` branch, with deploy access scoped to the web app. In GitHub Actions, add `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, and `AZURE_SUBSCRIPTION_ID` as secrets. Set `AZURE_WEBAPP_NAME` as a repository variable.
 4. Run **CEMS CD** on `main`. The run summary records the deployed URL and commit after the public `/Events` request succeeds. Verify the eight use cases over HTTPS and record the working URL here.
 
-Working deployment URL: **Pending successful Azure deployment**
+Working deployment URL: [CampusEvents public catalog](https://campusevents-hgb6g9anhbc9f2ef.spaincentral-01.azurewebsites.net/Events)
 
 ## Release evidence
 
